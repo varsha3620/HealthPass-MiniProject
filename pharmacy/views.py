@@ -1,54 +1,58 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from rest_framework import status
-from .models import Patient  # your Patient model
-import qrcode
-from django.http import HttpResponse, JsonResponse
+from django.http import JsonResponse
+from .models import Prescription, PrescriptionItem, Medicine
 
-# API Home
+
+# ======================= API Home =======================
 def api_home(request):
-    return JsonResponse({"message": "Welcome to Pharmacy API"})
+    return JsonResponse({
+        "message": "Welcome to Pharmacy API",
+        "endpoints": {
+            "scan QR": "/api/pharmacy/scan-qr/",
+            "calculate total": "/api/pharmacy/calculate-total/"
+        }
+    })
 
 
-# Generate QR code for a token
-def generate_qr(request, token_number):
-    qr_img = qrcode.make(token_number)
-    response = HttpResponse(content_type="image/png")
-    qr_img.save(response, "PNG")
-    return response
-
-
-# Verify QR dynamically for multiple patients
+# ======================= Scan QR =======================
 @api_view(["POST"])
-def verify_qr(request):
-    qr_data = request.data.get("qr_data", "")
-    if not qr_data:
-        return Response({"error": "No QR code provided"}, status=status.HTTP_400_BAD_REQUEST)
+def scan_qr(request):
+    qr_data = request.data.get("qr_data")
 
     try:
-        patient = Patient.objects.get(token_id=qr_data)
-        return Response({
-            "token_id": patient.token_id,
-            "name": patient.name
-        })
-    except Patient.DoesNotExist:
-        return Response({"error": "QR code not recognized"}, status=status.HTTP_404_NOT_FOUND)
+        # assume qr_data = prescription_id
+        prescription = Prescription.objects.get(id=qr_data)
+        items = PrescriptionItem.objects.filter(prescription=prescription)
+
+        medicine_list = []
+        for item in items:
+            medicine_list.append({
+                "id": item.medicine.id,
+                "name": item.medicine.name,
+                "price": float(item.medicine.price),
+            })
+
+        return Response({"success": True, "medicines": medicine_list})
+    except Prescription.DoesNotExist:
+        return Response(
+            {"success": False, "message": "Invalid QR Code"},
+            status=400
+        )
 
 
-# Update token status (optional)
+# ======================= Calculate Total =======================
 @api_view(["POST"])
-def update_token(request):
-    token_number = request.data.get("token_number", "")
-    new_status = request.data.get("status", "")
+def calculate_total(request):
+    medicines = request.data.get("medicines", [])  # [{id, mg, days, qty}]
 
-    if not token_number:
-        return Response({"error": "Token number is required"}, status=status.HTTP_400_BAD_REQUEST)
-    if not new_status:
-        return Response({"error": "Status is required"}, status=status.HTTP_400_BAD_REQUEST)
+    total = 0
+    for med in medicines:
+        try:
+            medicine = Medicine.objects.get(id=med["id"])
+            qty = int(med.get("qty", 1))
+            total += float(medicine.price) * qty
+        except Medicine.DoesNotExist:
+            continue
 
-    # You can update DB here
-    return Response({
-        "message": "Token updated successfully",
-        "token_number": token_number,
-        "new_status": new_status
-    })
+    return Response({"success": True, "total": total})

@@ -1,30 +1,35 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import PharmacyScanner from "./pages/PharmacyScanner";
-import PrescriptionPage from "./pages/PrescriptionPage";
+import PharmacyLogin from "./pages/PharmacyLogin";
+import PharmacyQrScanner from "./components/PharmacyQrScanner";
+import MedicineTable from "./components/MedicineTable";
+import RequireAuth from "./components/RequireAuth";
 
 function App() {
   return (
     <Router>
       <Routes>
-        {/* Home page */}
+        {/* Home route → Login page */}
+        <Route path="/" element={<PharmacyLogin />} />
+
+        {/* QR Scanner route (public, for testing) */}
+        <Route path="/pharmacy-qr-scanner" element={<PharmacyQrScanner />} />
+
+        {/* Medicines route */}
+        <Route path="/medicines" element={<MedicineTable />} />
+
+        {/* Explicit login route (same as home) */}
+        <Route path="/pharmacy-login" element={<PharmacyLogin />} />
+
+        {/* Protected route */}
         <Route
-          path="/"
+          path="/pharmacy-qr"
           element={
-            <div className="App" style={{ padding: "20px" }}>
-              <h1>Welcome to HealthPass Frontend</h1>
-              <p>
-                Go to <a href="/pharmacy-scanner">Pharmacy QR Scanner</a>
-              </p>
-            </div>
+            <RequireAuth>
+              <PharmacyQrScanner />
+            </RequireAuth>
           }
         />
-
-        {/* Pharmacy Scanner page */}
-        <Route path="/pharmacy-scanner" element={<PharmacyScanner />} />
-
-        {/* Prescription page */}
-        <Route path="/prescription/:tokenNumber" element={<PrescriptionPage />} />
       </Routes>
     </Router>
   );
